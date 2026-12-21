@@ -1,0 +1,16 @@
+[Unit]
+Description=Fleet lab loopback probe
+After=network.target
+RequiresMountsFor=/nix/store /opt/fleet
+
+[Service]
+Type=simple
+User=nobody
+RuntimeDirectory=fleet-nginx
+RuntimeDirectoryMode=0750
+ExecStart=/opt/fleet/current/web/bin/nginx -e stderr -p /run/fleet-nginx/ -c /opt/fleet/current/nginx.conf
+KillSignal=SIGQUIT
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

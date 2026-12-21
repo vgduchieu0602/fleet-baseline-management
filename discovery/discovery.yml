@@ -1,0 +1,45 @@
+---
+- name: Inventory approved lab without changing software
+  hosts: lab
+  gather_facts: false
+  become: false
+  strategy: linear
+  pre_tasks:
+    - ansible.builtin.import_tasks: ../ansible/guard.yml
+    - name: Require a safe, explicit snapshot ID and inventory aliases
+      ansible.builtin.assert:
+        that:
+          - run_id is string and run_id is match('^[a-zA-Z0-9_-]{1,64}$')
+          - ansible_play_hosts_all | reject('match', '^[a-zA-Z0-9_-]{1,64}$') | list | length == 0
+          - not (ansible_become | default(false) | bool)
+          - not ansible_check_mode
+  tasks:
+    - name: Project only approved fields on the VM
+      ansible.builtin.command:
+        argv: [/usr/bin/python3, -I, -B, '-']
+        stdin: "{{ lookup('ansible.builtin.file', playbook_dir + '/collect.py') }}"
+      register: discovery_probe
+      changed_when: false
+      failed_when: false
+      ignore_unreachable: true
+      no_log: true
+
+    - name: Assemble the entire run once on the controller
+      run_once: true
+      delegate_to: localhost
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - -B
+          - "{{ playbook_dir }}/report.py"
+          - "{{ run_id }}"
+        stdin: |
+          fleet-v1
+          {
+          {% for alias in ansible_play_hosts_all %}
+          {% set p = hostvars[alias].discovery_probe | default({}) %}
+          "{{ alias }}": {{ (p.stdout if p.rc | default(1) == 0 else ('unreachable' if p.unreachable | default(false) else 'unavailable')) | to_json }}{{ ',' if not loop.last else '' }}
+          {% endfor %}
+          }
+      changed_when: true
+      no_log: true

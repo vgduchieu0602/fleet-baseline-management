@@ -1,0 +1,5 @@
+/ansible/lab.yml
+__pycache__/
+*.retry
+.venv/
+/nix/result*

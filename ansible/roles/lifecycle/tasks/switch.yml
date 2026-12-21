@@ -1,0 +1,14 @@
+- name: Prepare pointer on same filesystem
+  ansible.builtin.file:
+    src: "{{ destination }}"
+    dest: /opt/fleet/next
+    state: link
+    force: true
+- name: Replace active pointer atomically
+  ansible.builtin.command:
+    argv: [mv, -Tf, /opt/fleet/next, /opt/fleet/current]
+- ansible.builtin.systemd_service:
+    name: fleet-nginx
+    state: restarted
+    enabled: true
+    daemon_reload: true

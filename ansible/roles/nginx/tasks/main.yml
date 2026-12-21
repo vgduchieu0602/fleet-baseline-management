@@ -1,0 +1,22 @@
+- name: Provide writable isolated runtime directory
+  ansible.builtin.file:
+    path: /run/fleet-nginx
+    state: directory
+    owner: nobody
+    mode: '0750'
+- name: Validate candidate binary and configuration
+  ansible.builtin.command:
+    argv: [runuser, -u, nobody, --, "{{ candidate }}/web/bin/nginx", -t, -e, stderr, -p, /run/fleet-nginx/, -c, "{{ candidate }}/nginx.conf"]
+  changed_when: false
+- name: Install stable unit for both releases
+  ansible.builtin.copy:
+    src: fleet-nginx.service
+    dest: /etc/systemd/system/fleet-nginx.service
+    mode: '0644'
+    force: false
+- name: Refuse activation if unit contents differ
+  ansible.builtin.stat:
+    path: /etc/systemd/system/fleet-nginx.service
+    checksum_algorithm: sha256
+  register: unit
+  failed_when: unit.stat.checksum | default('') != (lookup('file', role_path ~ '/files/fleet-nginx.service', rstrip=false) | hash('sha256'))

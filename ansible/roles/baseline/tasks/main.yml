@@ -1,0 +1,43 @@
+- name: Check if release already staged
+  ansible.builtin.stat:
+    path: "{{ candidate }}/ready"
+  register: ready
+- name: Prepare new release only
+  when: not ready.stat.exists
+  block:
+    - ansible.builtin.assert:
+        that: previous != candidate
+    - ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: '0755'
+      loop:
+        - /opt/fleet
+        - /opt/fleet/releases
+        - "{{ candidate }}"
+    - ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../nix/"
+        dest: "{{ candidate }}/flake/"
+        mode: preserve
+    - name: Pin each build in its own profile
+      ansible.builtin.command:
+        argv:
+          - "{{ nix_bin }}"
+          - --extra-experimental-features
+          - nix-command flakes
+          - build
+          - --no-write-lock-file
+          - --profile
+          - "/nix/var/nix/profiles/fleet-{{ item }}-{{ fleet_release }}"
+          - --out-link
+          - "{{ candidate }}/{{ item }}"
+          - "path:{{ candidate }}/flake#{{ item }}{{ '-b' if fleet_release == 'B' and item != 'docker-client' else '' }}"
+      loop: "{{ profiles }}"
+    - ansible.builtin.template:
+        src: nginx.conf.j2
+        dest: "{{ candidate }}/nginx.conf"
+        mode: '0644'
+    - ansible.builtin.copy:
+        content: "{{ fleet_release }}"
+        dest: "{{ candidate }}/ready"
+        mode: '0644'

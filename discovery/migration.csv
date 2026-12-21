@@ -1,0 +1,6 @@
+host_group,component,current_manager,category,nix_version_arch_verified,direct_dependencies,reverse_consumers,system_integration,data_risk,rollback_evidence,owner_approval,decision,reason,next_check
+example-base,kernel,rpm,OS Foundation,unknown,unknown,host,boot,unknown,none,pending,keep_native,OS foundation,Confirm native maintenance
+example-ops,jq,unknown,Common Tools,unknown,unknown,unknown,PATH,unknown,none,pending,review,Unverified origin,Check scripts and Nix availability
+example-web,nginx,dpkg,Platform Middleware,unknown,unknown,unknown,systemd and modules,unknown,none,pending,review,Module compatibility,Validate modules and rollback in PoC
+example-platform,docker,rpm,Platform Middleware,unknown,unknown,unknown,daemon and socket,volumes,none,pending,review,Hybrid candidate,Assess CLI separately from engine
+example-app,demo-api,unknown,Business Application,unknown,unknown,unknown,unknown,unknown,none,pending,out_of_scope,Inventory only,Confirm owner

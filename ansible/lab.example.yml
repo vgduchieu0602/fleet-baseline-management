@@ -1,0 +1,11 @@
+# Copy to lab.yml only after approval. Use a pinned SSH known_hosts.
+lab:
+  vars:
+    ansible_connection: ssh
+    fleet_allowlist: {}
+    # fleet_allowlist:
+    #   lab01: 192.0.2.1
+  hosts: {}
+    # lab01:
+    #   ansible_host: 192.0.2.1
+    #   fleet_environment: lab

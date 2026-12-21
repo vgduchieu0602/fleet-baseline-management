@@ -1,0 +1,37 @@
+---
+# Static imports force parsing of dynamically included roles. Never execute them.
+- name: Offline contract checks
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Parse all role entry points and the pointer switch
+      when: false
+      block:
+        - ansible.builtin.import_role:
+            name: ansible/roles/bootstrap
+        - ansible.builtin.import_role:
+            name: ansible/roles/baseline
+        - ansible.builtin.import_role:
+            name: ansible/roles/nginx
+        - ansible.builtin.import_role:
+            name: ansible/roles/lifecycle
+        - ansible.builtin.import_role:
+            name: ansible/roles/health
+        - ansible.builtin.import_tasks: ansible/roles/lifecycle/tasks/switch.yml
+    - name: Ensure both release templates render distinct loopback responses
+      tags: [offline]
+      vars:
+        fleet_release: "{{ item }}"
+        rendered: "{{ lookup('template', 'ansible/roles/baseline/templates/nginx.conf.j2') }}"
+      ansible.builtin.assert:
+        that:
+          - "'listen 127.0.0.1:18080' in rendered"
+          - "('return 200 \"' ~ item ~ '\"') in rendered"
+      loop: [A, B]
+
+- name: Exercise the real inventory guard with synthetic host data only
+  hosts: lab
+  gather_facts: false
+  tasks:
+    - ansible.builtin.import_tasks: ansible/guard.yml

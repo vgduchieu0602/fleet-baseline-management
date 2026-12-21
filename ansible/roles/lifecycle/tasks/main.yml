@@ -1,0 +1,80 @@
+- name: Read active release
+  ansible.builtin.stat:
+    path: "{{ current }}"
+    follow: false
+  register: active
+
+- ansible.builtin.set_fact:
+    previous: "{{ active.stat.lnk_source | default('') }}"
+
+- name: Require an installed release for update and rollback
+  ansible.builtin.assert:
+    that:
+      - not active.stat.exists or previous in ['/opt/fleet/releases/A', '/opt/fleet/releases/B']
+      - fleet_action == 'deploy' or active.stat.exists
+      - fleet_action != 'deploy' or not active.stat.exists or previous == candidate
+      - not (fleet_fail_health | bool) or previous != candidate
+
+- name: Verify prior state before updating
+  ansible.builtin.include_role:
+    name: health
+  vars:
+    expected: "{{ previous | basename }}"
+  when: fleet_action == 'update'
+
+- name: Stage immutable profiles
+  ansible.builtin.include_role:
+    name: baseline
+  when: fleet_action != 'rollback'
+
+- name: Validate rollback target was previously healthy
+  ansible.builtin.stat:
+    path: "{{ candidate }}/verified"
+  register: verified
+  failed_when: not verified.stat.exists
+  when: fleet_action == 'rollback'
+
+- ansible.builtin.include_role:
+    name: nginx
+
+- name: Switch profiles and verify
+  block:
+    - ansible.builtin.include_tasks: switch.yml
+      vars:
+        destination: "{{ candidate }}"
+      when: previous != candidate
+    - ansible.builtin.include_role:
+        name: health
+      vars:
+        expected: "{{ fleet_release }}"
+    - name: Inject controlled update fault
+      ansible.builtin.fail:
+        msg: Synthetic lab failure after activation
+      when: fleet_fail_health | bool
+    - name: Record successful release
+      ansible.builtin.copy:
+        content: "{{ fleet_release }}"
+        dest: "{{ candidate }}/verified"
+        mode: '0644'
+  rescue:
+    - name: Stop failed first activation
+      ansible.builtin.systemd_service:
+        name: fleet-nginx
+        state: stopped
+        enabled: false
+      when: previous == ''
+    - ansible.builtin.file:
+        path: "{{ current }}"
+        state: absent
+      when: previous == ''
+    - ansible.builtin.include_tasks: switch.yml
+      vars:
+        destination: "{{ previous }}"
+      when: previous != '' and previous != candidate
+    - ansible.builtin.include_role:
+        name: health
+      vars:
+        expected: "{{ previous | basename }}"
+      when: previous != '' and previous != candidate
+    - ansible.builtin.fail:
+        msg: "Activation failed. Stopping fleet rollout. Previous release={{ previous | default('none', true) }}"

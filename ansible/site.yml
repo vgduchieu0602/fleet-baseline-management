@@ -1,0 +1,35 @@
+- name: Fleet lab lifecycle
+  hosts: lab
+  gather_facts: false
+  become: true
+  serial: 1
+  any_errors_fatal: true
+  order: inventory
+  vars:
+    fleet_release: A
+    fleet_fail_health: false
+    nix_bin: /nix/var/nix/profiles/default/bin/nix
+    candidate: "/opt/fleet/releases/{{ fleet_release }}"
+    current: /opt/fleet/current
+    profiles: [common, web, docker-client]
+  pre_tasks:
+    - ansible.builtin.import_tasks: guard.yml
+    - name: Reject unknown operations or partial simulations
+      ansible.builtin.assert:
+        that:
+          - not ansible_check_mode
+          - fleet_action | default('') in ['bootstrap', 'deploy', 'update', 'rollback', 'health']
+          - fleet_release in ['A', 'B']
+          - not (fleet_fail_health | bool) or fleet_action == 'update'
+  tasks:
+    - ansible.builtin.include_role:
+        name: bootstrap
+      when: fleet_action == 'bootstrap'
+    - ansible.builtin.include_role:
+        name: lifecycle
+      when: fleet_action in ['deploy', 'update', 'rollback']
+    - ansible.builtin.include_role:
+        name: health
+      vars:
+        expected: "{{ fleet_release }}"
+      when: fleet_action == 'health'

@@ -1,0 +1,5 @@
+host_group,component,manager,scope,unit,file_owner_evidence,category,consumers,server_owner_team,maintenance_team,change_approver,owner_question,review,reviewed_at
+example-web,nginx,dpkg,system,nginx.service,db_path,Platform Middleware,unknown,,,,Có module riêng hoặc phụ thuộc ngoài máy không?,pending,
+example-base,kernel,rpm,system,,,OS Foundation,host,,,,Nhóm nào duyệt cập nhật kernel?,pending,
+example-ops,jq,unknown,system,,file_only,Common Tools,unknown,,,,Script nào phụ thuộc đường dẫn hiện tại?,pending,
+example-app,demo-api,unknown,system,demo-api.service,unknown,Business Application,unknown,,,,Đội nào chịu trách nhiệm ứng dụng?,pending,

@@ -1,0 +1,26 @@
+- name: Require explicit approval before any connection
+  ansible.builtin.assert:
+    that:
+      - fleet_confirm | default('') == 'approved-lab'
+      - fleet_allowlist is defined and fleet_allowlist is mapping
+      - groups['lab'] | length > 0
+      - groups['all'] | sort == groups['lab'] | sort
+      - groups['lab'] | sort == fleet_allowlist.keys() | list | sort
+      - fleet_allowlist.values() | list | unique | length == groups['lab'] | length
+    quiet: true
+  tags: [always]
+
+- name: Check all destinations even during a limited canary run
+  ansible.builtin.assert:
+    that:
+      - target is match('^lab[a-zA-Z0-9_-]*$')
+      - hostvars[target].fleet_environment | default('') == 'lab'
+      - hostvars[target].ansible_connection | default('') == 'ssh'
+      - hostvars[target].ansible_host | default('') == fleet_allowlist[target]
+      - fleet_allowlist[target] is match('^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$')
+      - "'production' not in hostvars[target].group_names"
+    quiet: true
+  loop: "{{ groups['lab'] }}"
+  loop_control:
+    loop_var: target
+  tags: [always]

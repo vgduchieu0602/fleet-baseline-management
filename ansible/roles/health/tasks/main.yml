@@ -1,0 +1,37 @@
+- name: Check active release pointer
+  ansible.builtin.stat:
+    path: /opt/fleet/current
+  register: pointer
+  failed_when: pointer.stat.lnk_source | default('') != '/opt/fleet/releases/' ~ expected
+- name: Verify executable paths
+  ansible.builtin.stat:
+    path: "/opt/fleet/current/{{ item }}"
+    follow: true
+  loop: [common/bin/jq, web/bin/nginx, docker-client/bin/docker]
+  register: binary
+  failed_when: not binary.stat.executable | default(false)
+- name: Verify service state
+  ansible.builtin.command:
+    argv: [systemctl, is-active, fleet-nginx.service]
+  changed_when: false
+- name: Probe loopback without proxies
+  ansible.builtin.uri:
+    url: http://127.0.0.1:18080/health
+    use_proxy: false
+    use_netrc: false
+    follow_redirects: none
+    return_content: true
+    timeout: 2
+  register: probe
+  until: probe.status | default(0) == 200 and probe.content | default('') == expected
+  retries: 5
+  delay: 1
+- name: Check main process against active NGINX inode
+  ansible.builtin.command:
+    argv: [systemctl, show, -p, MainPID, --value, fleet-nginx.service]
+  register: master
+  changed_when: false
+  failed_when: master.stdout is not match('^[1-9][0-9]*$')
+- ansible.builtin.command:
+    argv: [test, "/proc/{{ master.stdout }}/exe", -ef, /opt/fleet/current/web/bin/nginx]
+  changed_when: false

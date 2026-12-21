@@ -1,0 +1,17 @@
+daemon off;
+pid /run/fleet-nginx/nginx.pid;
+error_log stderr;
+events {}
+http {
+    access_log off;
+    client_body_temp_path /run/fleet-nginx/client;
+    proxy_temp_path /run/fleet-nginx/proxy;
+    fastcgi_temp_path /run/fleet-nginx/fastcgi;
+    uwsgi_temp_path /run/fleet-nginx/uwsgi;
+    scgi_temp_path /run/fleet-nginx/scgi;
+    server {
+        listen 127.0.0.1:18080;
+        location = /health { return 200 "{{ fleet_release }}"; }
+        location / { return 404; }
+    }
+}
